@@ -379,7 +379,7 @@ def list_commodities():
         'Grains': ['CORN', 'WHEAT', 'SOYBEAN', 'OATS', 'RICE'],
         'Meats': ['CATTLE', 'HOGS', 'PORK'],
         'Softs': ['COFFEE', 'SUGAR', 'COCOA', 'COTTON', 'ORANGE'],
-        'Currencies': ['DOLLAR', 'EURO', 'YEN', 'POUND', 'FRANC'],
+        'Currencies': ['DOLLAR', 'USD INDEX', 'EURO', 'YEN', 'POUND', 'FRANC'],
         'Indices': ['S&P', 'DOW', 'NASDAQ', 'VIX'],
     }
 

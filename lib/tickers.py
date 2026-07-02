@@ -114,6 +114,15 @@ def get_ticker(commodity_name):
     return COMMODITY_TO_TICKER.get(commodity_upper)
 
 
+# Human-readable display names for tickers whose TICKER_MAP value is a CFTC
+# search fragment rather than a recognizable commodity name.
+DISPLAY_NAMES = {
+    'NG': 'Natural Gas',
+    'DX': 'Dollar Index',
+    'DXY': 'Dollar Index',
+}
+
+
 def list_tickers():
     """Print all available ticker symbols"""
     print("=" * 70)
@@ -135,7 +144,7 @@ def list_tickers():
         print(f"\n{category}:")
         print("-" * 70)
         for ticker in tickers:
-            commodity = TICKER_MAP.get(ticker, 'Unknown')
+            commodity = DISPLAY_NAMES.get(ticker, TICKER_MAP.get(ticker, 'Unknown'))
             print(f"  {ticker:<6} -> {commodity}")
 
     print("\n" + "=" * 70)
