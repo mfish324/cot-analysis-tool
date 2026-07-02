@@ -8,7 +8,7 @@ TICKER_MAP = {
     # Energies
     'CL': 'CRUDE OIL',
     'WTI': 'CRUDE OIL',
-    'NG': 'NATURAL GAS',
+    'NG': 'NAT GAS NYME',
     'HO': 'HEATING OIL',
     'RB': 'RBOB',
     'BZ': 'BRENT',
@@ -67,7 +67,7 @@ TICKER_MAP = {
     'ZQ': 'FED FUNDS',
 
     # Currencies
-    'DX': 'DOLLAR INDEX',
+    'DX': 'USD INDEX',
     '6E': 'EURO',
     '6J': 'YEN',
     '6B': 'POUND',
@@ -79,7 +79,7 @@ TICKER_MAP = {
     'ETH': 'ETHER',
 
     # Other
-    'DXY': 'DOLLAR INDEX',
+    'DXY': 'USD INDEX',
 }
 
 # Reverse mapping: commodity keywords to tickers (for display)
