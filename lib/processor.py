@@ -242,65 +242,8 @@ class COTProcessor:
         else:
             raise ValueError("No commodity identifier column found")
 
-    def process_full_pipeline(self, report_type):
-        """Run full processing pipeline on a report"""
-        from cot_downloader import COTDownloader
-
-        downloader = COTDownloader(self.data_dir)
-        df = downloader.load_report(report_type)
-
-        print(f"Processing {report_type}...")
-        print(f"Initial shape: {df.shape}")
-
-        # Process
-        df = self.process_report(df, report_type)
-        df = self.calculate_net_positions(df, report_type)
-        df = self.calculate_percentages(df, report_type)
-        df = self.calculate_changes(df)
-
-        # Save processed data
-        output_dir = self.data_dir / 'processed'
-        output_dir.mkdir(exist_ok=True)
-
-        output_file = output_dir / f'{report_type}_processed.parquet'
-        df.to_parquet(output_file, index=False)
-
-        print(f"Processed shape: {df.shape}")
-        print(f"Saved to: {output_file}")
-
-        return df
-
-    def get_available_commodities(self, report_type):
-        """Get list of available commodities in a report"""
-        from cot_downloader import COTDownloader
-
-        downloader = COTDownloader(self.data_dir)
-        df = downloader.load_report(report_type)
-        df = self.process_report(df, report_type)
-
+    def get_available_commodities(self, df):
+        """List of available commodities already present in a processed df."""
         if 'commodity' in df.columns:
-            commodities = df['commodity'].dropna().unique()
-            return sorted(commodities)
-        else:
-            return []
-
-
-def main():
-    """Example usage"""
-    processor = COTProcessor()
-
-    # Process all report types
-    report_types = ['legacy_fut', 'disaggregated_fut', 'tff_fut']
-
-    for report_type in report_types:
-        try:
-            df = processor.process_full_pipeline(report_type)
-            print(f"\nAvailable commodities in {report_type}:")
-            commodities = processor.get_available_commodities(report_type)
-            print(commodities[:10])  # Show first 10
-        except Exception as e:
-            print(f"Error processing {report_type}: {e}")
-
-
-if __name__ == "__main__":
-    main()
+            return sorted(df['commodity'].dropna().unique())
+        return []
