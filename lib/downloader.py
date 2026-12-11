@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import zipfile
 import io
+import json
 from tqdm import tqdm
 
 
@@ -73,6 +74,18 @@ class COTDownloader:
         }
     }
 
+    # CFTC public reporting API. The zip downloads above return HTTP 403 (a bot
+    # block on cftc.gov) as of 2026-10, so the three futures-only reports come
+    # from here. The JSON file maps our column names to the API's field names.
+    API_URL = "https://publicreporting.cftc.gov/resource/{}.json"
+    API_DATASETS = {
+        'legacy_fut': '6dca-aqww',
+        'disaggregated_fut': '72hh-3qpy',
+        'tff_fut': 'gpe5-46if',
+    }
+    API_COLUMNS_FILE = Path(__file__).parent / 'cftc_api_columns.json'
+    API_PAGE_SIZE = 50000
+
     def __init__(self, data_dir='data'):
         """Initialize downloader with data directory"""
         self.data_dir = Path(data_dir)
@@ -111,6 +124,9 @@ class COTDownloader:
                 print(f"Cached {year} {report_type} is incomplete — re-downloading...")
             else:
                 print(f"Refreshing {report_config['name']} for {year} (current year)...")
+
+        if report_type in self.API_DATASETS:
+            return self._download_from_api(report_type, year, output_file)
 
         # Construct URL - try current year URLs first, then historical
         urls_to_try = []
@@ -185,6 +201,65 @@ class COTDownloader:
                 continue
 
         return None
+
+    def _download_from_api(self, report_type, year, output_file):
+        """Fetch one report year from the public API and save it as parquet.
+
+        Network and HTTP errors are raised so the weekly job reports them.
+        Returns None if the API has no rows for the year.
+        """
+        columns = json.loads(self.API_COLUMNS_FILE.read_text(encoding='utf-8'))[report_type]
+        date_col = ('As of Date in Form YYYY-MM-DD' if report_type == 'legacy_fut'
+                    else 'Report_Date_as_YYYY-MM-DD')
+        short_date_col = ('As of Date in Form YYMMDD' if report_type == 'legacy_fut'
+                          else 'As_of_Date_In_Form_YYMMDD')
+        where = (f"report_date_as_yyyy_mm_dd between '{year}-01-01T00:00:00' "
+                 f"and '{year}-12-31T23:59:59'")
+
+        rows = []
+        while True:
+            response = requests.get(
+                self.API_URL.format(self.API_DATASETS[report_type]),
+                params={'$where': where, '$order': 'report_date_as_yyyy_mm_dd,id',
+                        '$limit': self.API_PAGE_SIZE, '$offset': len(rows)},
+                timeout=120,
+            )
+            response.raise_for_status()
+            page = response.json()
+            rows.extend(page)
+            if len(page) < self.API_PAGE_SIZE:
+                break
+
+        if not rows:
+            return None
+
+        api = pd.DataFrame(rows)
+        dates = pd.to_datetime(api['report_date_as_yyyy_mm_dd'])
+        data = {date_col: dates.dt.strftime('%Y-%m-%d'),
+                short_date_col: dates.dt.strftime('%y%m%d').astype(int)}
+        # Names and codes stay text; everything else is numeric, as in the zips.
+        text_fields = {'market_and_exchange_names', 'cftc_contract_market_code',
+                       'cftc_market_code', 'cftc_subgroup_code', 'contract_units',
+                       'futonly_or_combined'}
+        for column, field in columns.items():
+            if field not in api.columns:
+                data[column] = None
+            elif field in text_fields:
+                data[column] = api[field].str.strip()
+            else:
+                data[column] = pd.to_numeric(api[field].str.strip(), errors='coerce')
+        df = pd.DataFrame(data)
+
+        # Never replace a saved year with one that covers fewer weeks.
+        if output_file.exists():
+            saved = pd.read_parquet(output_file, columns=[date_col])[date_col].nunique()
+            if df[date_col].nunique() < saved:
+                raise ValueError(f"API returned {df[date_col].nunique()} weeks for {year}, "
+                                 f"fewer than the {saved} already saved")
+
+        df.to_parquet(output_file, index=False)
+        print(f"Saved {len(df)} records to {output_file}")
+        return df
 
     def download_all_years(self, report_type, start_year=None, end_year=None):
         """Download all available years for a report type"""
